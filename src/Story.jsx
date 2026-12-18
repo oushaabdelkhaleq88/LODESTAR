@@ -477,3 +477,14 @@ export function Credits({ lang }) {
     </div>
   );
 }
+
+export function MapNote({ lang }) {
+  return (
+    <div role="note" className="mt-6 bg-ink text-paper p-6 lg:p-8">
+      <p className="eyebrow text-gold">{L(['Please note', 'تنبيه'], lang)}</p>
+      <p className="text-2xl lg:text-3xl font-bold leading-snug max-w-4xl" dir="auto">
+        {L(['The map is zoomed out and not to time scale, so the routes look as if they share roads. In the simulation they do not share common roads.', 'الخريطة مصغّرة وغير مرسومة بمقياس زمني، لذلك تبدو الطرق وكأنها تتشارك الشوارع. أما في المحاكاة فلا تتشارك الطرق أي شوارع مشتركة.'], lang)}
+      </p>
+    </div>
+  );
+}

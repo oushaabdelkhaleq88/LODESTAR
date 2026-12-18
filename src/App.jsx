@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import GoogleMapLayout from './components/GoogleMapLayout';
 import MapView2 from './components/mapview2';
-import { Kpis, Status, Compare, Test, Results, Progress, Next, Credits } from './Story';
+import { MapNote, Kpis, Status, Compare, Test, Results, Progress, Next, Credits } from './Story';
 
 const L = (p, lang) => (lang === 'ar' && p[1] ? p[1] : p[0]);
 const BASE = import.meta.env.BASE_URL;
@@ -479,6 +479,7 @@ export default function App() {
           <div className="h-[680px] border-2 rule-ink-strong bg-ink">
             <MapView2 lang={lang} />
           </div>
+          <MapNote lang={lang} />
         </div>
       </section>
 
