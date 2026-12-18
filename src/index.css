@@ -1,1 +1,17 @@
 @import "tailwindcss";
+
+/* Fonts are bundled, so they load on GitHub Pages with no outside request */
+@font-face {
+  font-family: 'Stack Sans Notch';
+  src: url('./assets/fonts/StackSansNotch.woff2') format('woff2');
+  font-weight: 200 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lalezar';
+  src: url('./assets/fonts/Lalezar-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

@@ -1,6 +1,25 @@
 import { useState, useEffect } from 'react';
 import GoogleMapLayout from './components/GoogleMapLayout';
 import MapView2 from './components/mapview2';
+import { Kpis, Status, Compare, Test, Results, Progress, Next, Credits } from './Story';
+
+const L = (p, lang) => (lang === 'ar' && p[1] ? p[1] : p[0]);
+const BASE = import.meta.env.BASE_URL;
+const NAV = {
+  results: ['Results', 'النتائج'],
+  progress: ['Since last year', 'منذ العام الماضي'],
+  next: ['Roadmap', 'خارطة الطريق'],
+};
+
+/* Compass-star mark, drawn in SVG so it follows the text color */
+function Logo({ className = 'h-9 w-9' }) {
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <circle cx="50" cy="50" r="45" fill="none" stroke="currentColor" strokeWidth="4" />
+      <path fill="currentColor" d="M50 6 56 42 94 50 56 58 50 94 44 58 6 50 44 42Z M50 50 71 29 62 50 71 71 50 62 29 71 38 50 29 29Z" />
+    </svg>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /*  PHOTOS                                                             */
@@ -9,12 +28,12 @@ import MapView2 from './components/mapview2';
 /* ------------------------------------------------------------------ */
 const PHOTOS = {
   hero: {
-    src: '/images/cairo-traffic.jpg',
+    src: `${BASE}images/cairo-traffic.jpg`,
     alt: 'Heavy traffic on a Cairo road',
     credit: '',
   },
   impact: {
-    src: '/images/cairo-skyline.jpg',
+    src: `${BASE}images/cairo-skyline.jpg`,
     alt: 'Cairo skyline',
     credit: '',
   },
@@ -44,6 +63,8 @@ const REFS = [
     text: 'World Bank (29 August 2023). Electric buses will help Cairo move toward a greener future.',
     url: 'https://www.worldbank.org/en/news/feature/2023/08/29/electric-buses-will-help-cairo-move-toward-a-greener-future',
   },
+  { id: 5, text: 'CAPMAS. Official statistics on transportation and urban mobility.' },
+  { id: 6, text: 'CEIC Data (2023). Egypt Traffic Congestion Index, Cairo.' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -228,17 +249,27 @@ const T = {
 };
 
 /* ------------------------------------------------------------------ */
-/*  GLOBAL STYLES (two colors only, no gradients)                      */
+/*  GLOBAL STYLES (identity palette, no gradients)                     */
 /* ------------------------------------------------------------------ */
 const CSS = `
 :root {
-  --ink: #1A2B1E;    /* Log Cabin, Pantone Black 3 C */
-  --paper: #DDD3D9;  /* Pantone Cool Gray 1 C */
+  --ink: #1B2A1F;        /* dark forest */
+  --ink-2: #263B2C;      /* raised panels on dark */
+  --paper: #DED3D9;      /* mauve-grey */
+  --paper-light: #F3EEF1;
+  --gold: #E8BF6A;       /* headline numbers, labels on dark */
+  --mint: #7EC8A0;       /* LodeStar / built and tested */
+  --mint-deep: #4F9A78;
 }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
 }
 .bg-ink   { background-color: var(--ink); }
+.bg-ink-2 { background-color: var(--ink-2); }
+.bg-mint  { background-color: var(--mint); color: var(--ink); }
+.text-gold { color: var(--gold); }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; margin-bottom: 1rem; }
+.lang-ar .eyebrow { text-transform: none; }
 .bg-paper { background-color: var(--paper); }
 .text-ink   { color: var(--ink); }
 .text-paper { color: var(--paper); }
@@ -343,12 +374,16 @@ export default function App() {
       {/* Navigation */}
       <nav className="sticky top-0 z-50 bg-ink border-b rule-paper">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-6 flex-wrap">
-          <a href="#top" className="text-2xl font-bold">
+          <a href="#top" className="flex items-center gap-3 text-2xl font-bold">
+            <Logo />
             {lang === 'ar' ? 'لودستار' : 'LodeStar'}
           </a>
           <div className="flex items-center gap-x-8 gap-y-2 flex-wrap">
             <a href="#solution" className="text-paper-dim hover:text-paper">{t.nav.solution}</a>
             <a href="#technology" className="text-paper-dim hover:text-paper">{t.nav.technology}</a>
+            <a href="#results" className="text-paper-dim hover:text-paper">{L(NAV.results, lang)}</a>
+            <a href="#progress" className="text-paper-dim hover:text-paper">{L(NAV.progress, lang)}</a>
+            <a href="#next" className="text-paper-dim hover:text-paper">{L(NAV.next, lang)}</a>
             <a href="#impact" className="text-paper-dim hover:text-paper">{t.nav.impact}</a>
             <button
               type="button"
@@ -367,7 +402,7 @@ export default function App() {
         <Photo photo={PHOTOS.hero} />
         <div className="relative max-w-7xl mx-auto px-6 py-20 lg:py-28 grid lg:grid-cols-2 gap-14 items-center">
           <div className="rise">
-            <p className="text-lg text-paper-dim mb-5">{t.heroTag}</p>
+            <Logo className="h-20 w-20 mb-10 mt-4 text-paper" />
             <h1 className="text-5xl lg:text-7xl font-bold mb-6 leading-[1.15]">{t.heroTitle}</h1>
             <p className="text-xl text-paper-dim mb-10 leading-relaxed max-w-xl">{t.heroText}</p>
             <div className="flex gap-4 flex-wrap">
@@ -381,6 +416,8 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      <Kpis lang={lang} />
 
       {/* Real numbers */}
       <section id="numbers" className="anchor bg-paper text-ink py-20 px-6">
@@ -420,17 +457,19 @@ export default function App() {
                 ))}
               </ul>
             </div>
-            <div className="border-t-2 rule-paper-strong pt-6">
+            <div className="bg-mint p-6">
               <h3 className="text-2xl font-bold mb-4">{t.predictiveTitle}</h3>
               <ul>
                 {t.predictive.map((item) => (
-                  <li key={item} className="py-3 border-b rule-paper">{item}</li>
+                  <li key={item} className="py-3 border-b rule-ink">{item}</li>
                 ))}
               </ul>
             </div>
           </div>
         </div>
       </section>
+
+      <Compare lang={lang} />
 
       {/* Map */}
       <section id="solution" className="anchor bg-paper text-ink py-20 px-6">
@@ -455,14 +494,22 @@ export default function App() {
                 key={step.title}
                 className="grid md:grid-cols-[4rem_minmax(0,2fr)_minmax(0,3fr)] gap-3 md:gap-8 py-8 border-b rule-paper items-baseline"
               >
-                <span className="text-4xl font-bold text-paper-dim">{i + 1}</span>
-                <h3 className="text-2xl font-bold">{step.title}</h3>
+                <span className="text-4xl font-bold text-gold">{i + 1}</span>
+                <div>
+                  <Status i={i} lang={lang} />
+                  <h3 className="text-2xl font-bold">{step.title}</h3>
+                </div>
                 <p className="text-lg text-paper-dim leading-relaxed max-w-prose">{step.text}</p>
               </li>
             ))}
           </ol>
         </div>
       </section>
+
+      <Test lang={lang} />
+      <Results lang={lang} />
+      <Progress lang={lang} />
+      <Next lang={lang} />
 
       {/* Impact */}
       <section id="impact" className="anchor relative">
@@ -487,9 +534,11 @@ export default function App() {
                 <span>[{r.id}]</span>
                 <span>
                   {r.text}{' '}
-                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline break-all">
-                    {r.url}
-                  </a>
+                  {r.url && (
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline break-all">
+                      {r.url}
+                    </a>
+                  )}
                 </span>
               </li>
             ))}
@@ -501,6 +550,7 @@ export default function App() {
       <footer className="py-10 px-6 bg-ink text-paper-dim border-t rule-paper">
         <div className="max-w-7xl mx-auto">
           <p>{t.footer}</p>
+          <Credits lang={lang} />
         </div>
       </footer>
     </div>
