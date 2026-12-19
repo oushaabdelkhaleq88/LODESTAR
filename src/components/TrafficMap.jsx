@@ -43,6 +43,12 @@ const STR = {
     overlap: (names) =>
       `Heads up: ${names} follow the same roads as an earlier route for much of their length. The model treats every route as its own road, so move their via points in routes.js.`,
     mapLabel: 'Traffic simulation map of Greater Cairo',
+    cars: 'Simulation cars',
+    apply: 'Apply',
+    carsHint: (min, max) => `Type a number from ${min} to ${max}`,
+    carsText: 'Please type a number, not text. Digits only, for example 250.',
+    carsMax: (max) => `That is more than the limit, so it was set to ${max}. Very high car counts can slow down or freeze the page.`,
+    carsMin: (min) => `The minimum is ${min}, so it was set to ${min}.`,
   },
   ar: {
     title: {
@@ -78,10 +84,28 @@ const STR = {
     overlap: (names) =>
       `تنبيه: ${names} تسلك الطرق نفسها التي يسلكها طريق سابق لجزء كبير من مسارها. يعامل النموذج كل طريق كطريق مستقل، لذا عدّل نقاط المرور في routes.js.`,
     mapLabel: 'خريطة محاكاة حركة المرور في القاهرة الكبرى',
+    cars: 'عدد سيارات المحاكاة',
+    apply: 'تطبيق',
+    carsHint: (min, max) => `اكتب رقماً من ${min} إلى ${max}`,
+    carsText: 'من فضلك اكتب رقماً وليس نصاً. أرقام فقط، مثل 250.',
+    carsMax: (max) => `الرقم أكبر من الحد المسموح، فتم ضبطه على ${max}. الأعداد الكبيرة جداً قد تبطئ الصفحة أو تجمّدها.`,
+    carsMin: (min) => `الحد الأدنى ${min}، فتم ضبطه على ${min}.`,
   },
 };
 
 const SPEEDS = [30, 60, 120];
+// Demo map only: allowed range for the "Simulation cars" box.
+const MIN_CARS = 1;
+const MAX_CARS = 1000; // above this the page gets sluggish, especially on phones
+
+// Accepts western digits and Arabic-Indic digits; returns null for anything else.
+const parseCars = (raw) => {
+  const txt = String(raw)
+    .trim()
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  return /^\d+$/.test(txt) ? Number(txt) : null;
+};
 const START_HOUR = 7.5; // simulated clock starts at 07:30
 
 const fmtClock = (sec) => {
@@ -129,6 +153,16 @@ const CSS = `
 .tm-seg button[aria-pressed="true"] { background: var(--tm-paper); color: var(--tm-ink); font-weight: 700; }
 .tm-clock { font-size: .85rem; color: var(--tm-dim); min-width: 5.5ch; text-align: end; }
 .tm-clock b { color: var(--tm-paper); font-size: 1.05rem; margin-inline-start: 6px; }
+
+/* simulation cars box (demo map only) */
+.tm-cars { display: inline-flex; align-items: center; gap: 6px; font-size: .85rem; }
+.tm-cars input {
+  width: 6ch; background: transparent; color: inherit; border: 1px solid var(--tm-paper);
+  padding: 5px 8px; font: inherit; text-align: center; border-radius: 0;
+}
+.tm-cars input:focus-visible { outline: 2px solid var(--tm-paper); outline-offset: 2px; }
+.tm-cars-msg { flex-basis: 100%; margin: 0; font-size: .75rem; line-height: 1.35; color: var(--tm-dim); }
+.tm-cars-msg.tm-cars-warn { color: var(--tm-paper); font-weight: 700; }
 
 /* body */
 .tm-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -360,7 +394,7 @@ function Fleet({ sim, active, timeScale, colors, resetKey, onMetrics }) {
 /* ------------------------------------------------------------------ */
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
-export default function TrafficMap({ mode = 'reactive', lang = 'en' }) {
+export default function TrafficMap({ mode = 'reactive', lang = 'en', carControl = false, hideZoom = false }) {
   const t = STR[lang] || STR.en;
   const rootRef = useRef(null);
   const lineRefs = useRef([]);
@@ -371,6 +405,9 @@ export default function TrafficMap({ mode = 'reactive', lang = 'en' }) {
   const [visible, setVisible] = useState(true);
   const [timeScale, setTimeScale] = useState(60);
   const [resetKey, setResetKey] = useState(0);
+  const [fleetSize, setFleetSize] = useState(DEFAULTS.fleet);
+  const [carsText, setCarsText] = useState(String(DEFAULTS.fleet));
+  const [carsMsg, setCarsMsg] = useState(null); // { text, warn }
 
   // 1. Load the routes (shared between maps, fetched once).
   useEffect(() => {
@@ -394,7 +431,10 @@ export default function TrafficMap({ mode = 'reactive', lang = 'en' }) {
     () => (data ? (mode === 'single' ? data.routes.slice(0, 1) : data.routes) : null),
     [data, mode]
   );
-  const sim = useMemo(() => (routes ? new TrafficSim({ routes, mode }) : null), [routes, mode]);
+  const sim = useMemo(
+    () => (routes ? new TrafficSim({ routes, mode, params: carControl ? { fleet: fleetSize } : {} }) : null),
+    [routes, mode, carControl, fleetSize]
+  );
   const colors = useMemo(() => (routes ? routes.map((r) => r.color) : []), [routes]);
   const bounds = useMemo(
     () => (routes ? L.latLngBounds(routes.flatMap((r) => r.coords)) : null),
@@ -429,6 +469,26 @@ export default function TrafficMap({ mode = 'reactive', lang = 'en' }) {
     setMetrics(sim.metrics());
   };
 
+  const applyCars = (e) => {
+    e.preventDefault();
+    const n = parseCars(carsText);
+    if (n === null) {
+      setCarsMsg({ text: t.carsText, warn: true });
+      return;
+    }
+    let next = n;
+    let msg = null;
+    if (n > MAX_CARS) { next = MAX_CARS; msg = { text: t.carsMax(MAX_CARS), warn: true }; }
+    else if (n < MIN_CARS) { next = MIN_CARS; msg = { text: t.carsMin(MIN_CARS), warn: true }; }
+    setCarsText(String(next));
+    setCarsMsg(msg);
+    if (next !== fleetSize) {
+      setFleetSize(next);
+      setMetrics(null);
+      setResetKey((k) => k + 1);
+    }
+  };
+
   const m = metrics;
   const fmt = (v, digits = 0) => (v == null ? '–' : v.toFixed(digits));
 
@@ -453,6 +513,24 @@ export default function TrafficMap({ mode = 'reactive', lang = 'en' }) {
             ))}
           </div>
           <button type="button" className="tm-btn" onClick={restart}>{t.reset}</button>
+          {carControl && (
+            <form className="tm-cars" onSubmit={applyCars} noValidate>
+              <label htmlFor="tm-cars-input">{t.cars}</label>
+              <input
+                id="tm-cars-input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={carsText}
+                onChange={(e) => { setCarsText(e.target.value); if (carsMsg) setCarsMsg(null); }}
+                aria-describedby="tm-cars-msg"
+              />
+              <button type="submit" className="tm-btn">{t.apply}</button>
+              <p id="tm-cars-msg" role="status" className={`tm-cars-msg${carsMsg?.warn ? ' tm-cars-warn' : ''}`}>
+                {carsMsg ? carsMsg.text : t.carsHint(MIN_CARS, MAX_CARS)}
+              </p>
+            </form>
+          )}
           <span className="tm-clock">
             {t.clock}
             <b>{fmtClock(m ? m.time : 0)}</b>
@@ -472,6 +550,10 @@ export default function TrafficMap({ mode = 'reactive', lang = 'en' }) {
             center={ORIGIN.coords}
             zoom={12}
             scrollWheelZoom={false}
+            zoomControl={!hideZoom}
+            doubleClickZoom={!hideZoom}
+            touchZoom={!hideZoom}
+            boxZoom={!hideZoom}
             style={{ height: '100%', width: '100%' }}
           >
             <TileLayer
